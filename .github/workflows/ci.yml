@@ -50,12 +50,12 @@ jobs:
         env:
           RH_QA_TEST_ONLY: '0'
         run: |
-          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts
+          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts apps/browser-qa/scripts/conflict-diagnostics.test.ts
           node --test apps/browser-qa/scripts/crashpad-path-probe.test.mjs
           node --test apps/browser-qa/tests-owner/cleanup.test.ts
           node --test apps/browser-qa/tests-owner/owned-start.test.ts
           node --test apps/browser-qa/scripts/owned-command.test.mjs
-          python -m pytest tests/test_browser_network_ci_diagnostics.py -q
+          PYTHONPATH=apps/api:. python -m pytest tests/test_pc_start_diagnostics.py tests/test_browser_network_ci_diagnostics.py -q
           npm --prefix packages/secure-sync run typecheck
           npm --prefix apps/browser-qa run typecheck
           npm --prefix apps/browser-qa run build:sync
@@ -130,12 +130,12 @@ jobs:
         env:
           RH_QA_TEST_ONLY: '0'
         run: |
-          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts
+          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts apps/browser-qa/scripts/conflict-diagnostics.test.ts
           node --test apps/browser-qa/scripts/crashpad-path-probe.test.mjs
           node --test apps/browser-qa/tests-owner/cleanup.test.ts
           node --test apps/browser-qa/tests-owner/owned-start.test.ts
           node --test apps/browser-qa/scripts/owned-command.test.mjs
-          python -m pytest tests/test_browser_network_ci_diagnostics.py -q
+          PYTHONPATH=apps/api:. python -m pytest tests/test_pc_start_diagnostics.py tests/test_browser_network_ci_diagnostics.py -q
           npm --prefix packages/secure-sync run typecheck
           npm --prefix apps/browser-qa run typecheck
           npm --prefix apps/browser-qa run build:sync
@@ -216,13 +216,13 @@ jobs:
         env:
           RH_QA_TEST_ONLY: '0'
         run: |
-          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts
+          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts apps/browser-qa/scripts/conflict-diagnostics.test.ts
           node --test apps/browser-qa/scripts/failure-evidence-reporter.test.ts
           node --test apps/browser-qa/scripts/crashpad-path-probe.test.mjs
           node --test apps/browser-qa/tests-owner/cleanup.test.ts
           node --test apps/browser-qa/tests-owner/owned-start.test.ts
           node --test apps/browser-qa/scripts/owned-command.test.mjs
-          python -m pytest tests/test_browser_network_ci_diagnostics.py tests/test_browser_failure_control.py -q
+          PYTHONPATH=apps/api:. python -m pytest tests/test_pc_start_diagnostics.py tests/test_browser_network_ci_diagnostics.py tests/test_browser_failure_control.py -q
           npm --prefix packages/secure-sync run typecheck
           npm --prefix apps/browser-qa run typecheck
           npm --prefix apps/browser-qa run build:sync
@@ -289,12 +289,12 @@ jobs:
         env:
           RH_QA_TEST_ONLY: '0'
         run: |
-          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts
+          node --test apps/browser-qa/scripts/network-evidence-reporter.test.ts apps/browser-qa/scripts/conflict-diagnostics.test.ts
           node --test apps/browser-qa/scripts/crashpad-path-probe.test.mjs
           node --test apps/browser-qa/tests-owner/cleanup.test.ts
           node --test apps/browser-qa/tests-owner/owned-start.test.ts
           node --test apps/browser-qa/scripts/owned-command.test.mjs
-          python -m pytest tests/test_browser_network_ci_diagnostics.py tests/test_qa_source_descriptor.py -q
+          PYTHONPATH=apps/api:. python -m pytest tests/test_pc_start_diagnostics.py tests/test_browser_network_ci_diagnostics.py tests/test_qa_source_descriptor.py -q
           npm --prefix packages/secure-sync run typecheck
           npm --prefix apps/browser-qa run typecheck
           RH_QA_PROFILE=local npm --prefix apps/browser-qa run build

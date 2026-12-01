@@ -101,6 +101,11 @@ export class PageReceiver{
    requireAuthorization(now,binding);
    if(JSON.stringify(now)!==JSON.stringify(a)||JSON.stringify(binding)!==JSON.stringify(b)||JSON.stringify(kernel)!==JSON.stringify(snapshot.kernel)||JSON.stringify(oldCursor)!==JSON.stringify(snapshot.cursor))throw Error('RECEIVE_CAS_MISMATCH');
    await checkLocalScopes(tx,state);
+   // All validation and commit gates above also apply to an empty poll.
+   if(!page.rows.length){
+    if(hooks.abortCommit)throw Error('TEST_ONLY_RECEIVE_ABORT');
+    return {cursor,chain_digest:chain,receipts:[],kernel_sequence:state.sequence};
+   }
    const generation=(kernel?.generation??0)+1;
    for(const receipt of receipts){if(await request(s.get(receipt.id)))throw Error('RECEIVED_IDENTITY_COLLISION');await request(s.add(receipt));}
    await request(s.put({id:'record-kernel:'+project,generation,state}));

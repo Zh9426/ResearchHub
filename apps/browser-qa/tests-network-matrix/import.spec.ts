@@ -17,7 +17,7 @@ async function pair(b:Page,pc:Page){
  for(const [label,id,prefix] of [['从可信 PC 独立核对的 Owner root','pc-owner-root','Owner root '],['从可信 PC 独立核对的 Recovery root','pc-recovery-root','Recovery root '],['从可信 PC 独立核对的 SAS','pc-sas','SAS ']])await b.getByLabel(label).fill((await pc.getByTestId(id).innerText()).replace(prefix,''));
  await b.getByRole('checkbox',{name:'我已独立核对 PC 信任根、SAS 与本设备指纹'}).check();await b.getByRole('button',{name:'确认核对并生成配对证明'}).click();await expect(b.getByLabel('交给 PC 的配对证明')).not.toHaveValue('');
  await pc.getByLabel('B 配对证明',{exact:true}).fill(await b.getByLabel('交给 PC 的配对证明').inputValue());await pc.getByRole('button',{name:'确认 B 配对证明'}).click();await expect(pc.getByLabel('PC 配对公开输出')).toHaveValue(/"stage":"COMPLETE"/,{timeout:30000});
- await b.getByLabel('PC 完成回执与签名绑定').fill(await pc.getByLabel('PC 配对公开输出').inputValue());await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toHaveText('加入完成 · VERIFIED · Relay hello 已确认',{timeout:30000});
+ await b.getByLabel('PC 完成回执与签名绑定').fill(await pc.getByLabel('PC 配对公开输出').inputValue());await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toHaveText('加入完成 · 已验证中继连接',{timeout:30000});
 }
 test('O explicit 3A source archive and same-identity native replay',async()=>{
  let ownedContext:BrowserContext|undefined,pids:number[]=[];

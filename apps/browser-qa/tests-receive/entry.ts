@@ -1,6 +1,7 @@
-import {mountConflictUI} from './conflict-ui';
+import {emptyPages} from './empty-pages';
+import {mountConflictUI,mountContextConflictUI} from './conflict-ui';
 import {conflictProposals} from './conflicts';
-import {mountAccessibleWorkbench,receivedRunWorkbench,remoteOnlyWorkbench} from './workbench';
+import {mountSaveFailureWorkbench,mountAccessibleWorkbench,receivedRunWorkbench,remoteOnlyWorkbench} from './workbench';
 /** TEST_ONLY synthetic native WebCrypto fixture; never included in app builds. */
 import {manualReceipts} from './manual';
 import {WireSealer} from '../src/sync/seal';
@@ -33,4 +34,4 @@ async function fixture(){
  const page=async(txs:any[],start=0,chain='0'.repeat(64))=>{const rows:any[]=[];for(const tx of txs){const env=await envelope(tx),sequence=start+rows.length+1,envelope_digest=await digest(env);chain=await security.extendChain(chain,sequence-1,[{sequence,envelope_digest}]);rows.push({sequence,envelope_digest,chain_digest:chain,envelope:env});}return {rows,cursor:start+rows.length,chain_digest:chain,has_more:false};};
  return {vault,device,owner,project,binding,grant,wrapper,transaction,page,boot,head};
 }
-(window as any).receiveQA={mountConflictUI,conflictProposals,mountAccessibleWorkbench,receivedRunWorkbench,remoteOnlyWorkbench,manualReceipts,open,sealer,commands,adapter,meta,fixture,digest,canonicalBytes,security,signed,adversarial,identityCollisions};
+(window as any).receiveQA={emptyPages,mountContextConflictUI,mountSaveFailureWorkbench,mountConflictUI,conflictProposals,mountAccessibleWorkbench,receivedRunWorkbench,remoteOnlyWorkbench,manualReceipts,open,sealer,commands,adapter,meta,fixture,digest,canonicalBytes,security,signed,adversarial,identityCollisions};

@@ -6,7 +6,107 @@
 
 当前记录状态区区分本机保存、转换封装、中继接收、指定设备应用和当前科研候选/冲突。中继已存储仍可能尚未被另一节点拉取；只有验过目标签名且绑定这次操作的回执才能确认对端应用。再次编辑后不能沿用上次修改的确认状态。页面输入未保存时，拉取保留脏输入；星标命令只保存星标字段。出现失败时保留内容和原消息，下次显式点击使用相同业务身份重试。
 
-本节描述当前实施路径，真实严格 HTTPS 双向业务验收状态以 `docs/sync/SPRINT_3B_REPORT.md` 为准；RH045 精确提交首次CI已在Linux真实Chromium通过普通UI Run/Note/星标双向往返、严格证书/CORS与目标签名应用回执。Windows 浏览器 HTTPS 未验证；不得安装个人全局 CA 或关闭验证来运行。冲突解决与显式旧3A导入仍待完成，不能作为已交付功能使用。以下 B2/A2 等分节保留历史切点说明。
+当前实际证据见 `docs/sync/SPRINT_3B_REPORT.md`：RH048 精确提交首次 CI 已在 Linux Chromium 完成普通 Run/Note/星标双向往返、同字段冲突比较与离线提案，以及 HDSP/ICE 显式 3A 导入。故障矩阵和最终界面尚在验收，整体未封版。Windows 浏览器 HTTPS 未验证；不得安装个人全局 CA 或关闭验证来运行。以下 B2/A2 分节保留历史切点说明，其中“尚未实现”仅描述当时状态。
+
+## 当前可执行入口与最小往返顺序
+
+严格浏览器 HTTPS 的受控执行入口是本仓库 `.github/workflows/ci.yml` 的一次性 Ubuntu jobs。当前开发分支 push 后自动运行；在 GitHub Actions 中核对同一提交 SHA 的首次 run，不点击重跑来替代失败证据。各网络 job 自行安装固定依赖、创建独立 OS 用户及其 NSS/profile、初始化独立 QA PostgreSQL/Relay、启动 B/PC 页面，结束时关闭所属进程与容器；不需要本机安装全局 CA。
+
+在该受控 runner 内实际调用的入口如下（只允许 workflow 已准备好的隔离环境，不能通过伪造 `GITHUB_ACTIONS` 在个人机器上强行运行）：
+
+```bash
+python scripts/browser-network-qa-ci.py
+python scripts/browser-network-qa-ci.py --scenario conflict
+python scripts/browser-network-qa-ci.py --scenario import-hdsp
+python scripts/browser-network-qa-ci.py --scenario import-ice-sonocuring
+python scripts/browser-failure-qa-ci.py --case ack-loss
+```
+
+每条命令由各自独立 job 执行，并非在同一环境逐条叠加。失败矩阵另有 reopen、pc-offline、independent-echo、revoked-write、historical-bootstrap、privacy 固定 case。摘要和截图仅从 workflow 明确白名单下载；原包、密钥、profile、dump 和错误原文不上传。
+
+正常 UI 的最小往返：
+
+1. 全新 PC 合成节点与空 B 工作区，按下节完成公钥、独立指纹/SAS/根核对和回执验证；首次加入前不创建历史记录。
+2. B 新建 Run 或 Note，保存到本机；已保存 Run 点星标即保存星标字段，不提交未保存正文。
+3. B 点击“立即同步”：只能确认中继状态。随后 PC 点击“立即同步”，在列表中打开同一记录核对正文与星标。
+4. B 再点击“立即同步”，验证指定 PC 的签名应用回执；不把 Relay 成功当成 PC 已收到。
+5. 在 PC 编辑该记录并保存，PC 同步后 B 同步，核对相同对象的新内容。双方同一基线同时修改时，在冲突区域逐字段比较并提交待批准提案，过期比较须重新读取。
+
+仅看本地 UI 时，可使用下文 3313 离线入口、3314 `build:sync/start:sync/browser:sync` 与 3315 owned PC 命令。Windows 上这些本地功能验证与严格 HTTPS 网络验证分开；本轮不提供个人生产数据迁移或生产同步入口。
+
+## 可交互运行：一次性 Ubuntu 桌面 QA 虚拟机
+
+使用全新一次性 Ubuntu 桌面虚拟机，实际登录专用非 root QA 用户；该账号、浏览器和仓库中不放个人数据。需要 Python 3.12、Node 24、Docker Engine（该 QA 用户可调用）及空闲的 3314/3315/35433/35434/38001 端口。以下组合使用现有 owned CLI；Linux headless 网络已实测，但此桌面组合尚未独立执行整体验收，不能据此声称 Windows HTTPS 或实体移动通过。
+
+在仓库根准备依赖及普通构建（不设置 GITHUB_ACTIONS、不启用测试注入）：
+
+```bash
+set -e
+umask 077
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r apps/api/requirements.txt -r apps/relay/requirements.txt -r tests/secure_sync/requirements.txt
+npm ci --prefix apps/web
+npm ci --prefix apps/browser-qa
+npm ci --prefix packages/secure-sync
+sudo apt-get install -y libnss3-tools
+(cd apps/browser-qa && npx playwright install-deps chromium)
+npm run install:browser --prefix apps/browser-qa
+RH_QA_TEST_ONLY=0 npm run build:sync --prefix apps/browser-qa
+RH_QA_PROFILE=pc npm run build --prefix apps/browser-qa
+export HUB_SYNC_QA=1 HUB_RELAY_QA=1
+export PYTHONPATH="$PWD/apps/api:$PWD"
+.venv/bin/python scripts/sync-qa.py --init
+.venv/bin/python scripts/secure-relay-qa.py --init
+```
+
+只在这个全新 QA 用户的 NSS 库加入本次公开 CA，不修改系统根库。下述初始化遇到既有 NSS 库立即停止，不能在个人账号执行；不要删除旧库强行继续。
+
+```bash
+.venv/bin/python - <<'PY'
+import json, shutil
+from pathlib import Path
+root = Path.cwd().resolve()
+state = json.loads((root/'storage/runtime/secure-relay-run.json').read_text())
+tls = Path(state['tls_directory']).resolve()
+assert state['phase'] == 'ready'
+assert tls.is_relative_to(root/'storage/runtime')
+assert not (Path.home()/'.local/share/pki/nssdb').exists()
+with (Path.home()/'rh-qa-ca.crt').open('xb') as dest:
+    dest.write((tls/'ca.crt').read_bytes())
+PY
+test ! -e "$HOME/.local/share/pki/nssdb"
+mkdir -p "$HOME/.local/share/pki/nssdb"
+certutil -N -d "sql:$HOME/.local/share/pki/nssdb" --empty-password
+certutil -A -d "sql:$HOME/.local/share/pki/nssdb" -t 'C,,' -n ResearchHub-isolated-QA -i "$HOME/rh-qa-ca.crt"
+.venv/bin/python -m researchhub.sync.pc_cli setup --node manual-3b --module generic
+```
+
+同一专用账号的四个终端分别进入仓库根并运行；PC 终端先设置上述 `HUB_SYNC_QA`、`HUB_RELAY_QA` 和 `PYTHONPATH`。保留真实桌面 DISPLAY；每个命令保持运行，勿同时重复启动同一 profile。
+
+```bash
+# A：独立 PC 数据节点
+.venv/bin/python -m researchhub.sync.pc_cli start --node manual-3b --module generic
+# B：浏览器节点静态入口
+npm run start:sync --prefix apps/browser-qa
+# C：B 专用有头浏览器，自动打开 http://127.0.0.1:3314
+ env -u CHROME_CONFIG_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME npm run browser:sync --prefix apps/browser-qa
+# D：PC 专用有头浏览器，自动打开 http://127.0.0.1:3315
+ env -u CHROME_CONFIG_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME RH_QA_PROFILE=pc node apps/browser-qa/scripts/browser.mjs
+```
+
+B profile 为 `storage/runtime/browser-sync-qa/profiles/manual`，PC profile 为 `storage/runtime/browser-sync-qa/pc/profiles/manual`；B 的业务 IndexedDB 与 PC 的 QA PostgreSQL 独立。先在空项目完成下节配对，再按上方五步最小往返操作。不要在已有历史后再次运行 setup，也不要按名字新建另一个项目替代同一 UUID。
+
+操作结束，在仓库根、保留上述 `HUB_SYNC_QA`、`HUB_RELAY_QA` 与 `PYTHONPATH` 的终端中，按顺序停止本次 owned 浏览器和服务：
+
+```bash
+npm run browser:sync:stop --prefix apps/browser-qa
+RH_QA_PROFILE=pc node apps/browser-qa/scripts/browser-stop.mjs
+npm run stop:sync --prefix apps/browser-qa
+.venv/bin/python -m researchhub.sync.pc_cli stop
+.venv/bin/python scripts/secure-relay-qa.py --stop
+```
+
+这些命令不按端口杀未知进程。Relay stop 保留其 PG，sync-qa 当前没有独立 PG stop 命令；最后正常关闭这台一次性虚拟机，结束两个 QA PG 容器。不要把这段流程用于常驻环境；保留失败证据后可销毁整个专用 VM。若命令提示 owner 文件或端口已占用，停止并核对归属，不删除 owner 文件或终止未知服务。
 
 ## Sprint 3B B2b 浏览器加入（历史切点；当前使用方式见顶部）
 

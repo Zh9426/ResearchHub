@@ -18,7 +18,7 @@ async function deadline(promise,ms){let timer;try{return await Promise.race([pro
 try{
  await build({entryPoints:[join(repo,'apps/browser-qa/tests-receive/entry.ts')],outfile:join(output,'app.js'),bundle:true,jsx:'automatic',alias:{react:join(repo,'apps/browser-qa/node_modules/react'),'react-dom':join(repo,'apps/browser-qa/node_modules/react-dom')},format:'iife',platform:'browser',target:'es2022'});
  bundleSha256=createHash('sha256').update(readFileSync(join(output,'app.js'))).digest('hex');
- server=createServer((req,res)=>{res.setHeader('content-type',req.url==='/app.js'?'text/javascript':'text/html');res.end(req.url==='/app.js'?readFileSync(join(output,'app.js')):'<!doctype html><title>SYNTHETIC receive QA</title><script src="/app.js"></script>');});
+ server=createServer((req,res)=>{const file=req.url==='/app.js'?'app.js':req.url==='/app.css'?'app.css':null;res.setHeader('content-type',file==='app.js'?'text/javascript':file==='app.css'?'text/css':'text/html');res.end(file?readFileSync(join(output,file)):'<!doctype html><html lang="zh-CN"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SYNTHETIC receive QA</title><link rel="stylesheet" href="/app.css"><script src="/app.js"></script></html>');});
  await new Promise((ok,no)=>{server.once('error',no);server.listen(3314,'127.0.0.1',ok);});
  browser=await openOwnedKernelBrowser(join(output,'profile'));browserVersion=browser.context.browser().version();const page=await browser.context.newPage();await page.goto('http://127.0.0.1:3314');
  cases=await deadline(page.evaluate(async()=>{
@@ -60,29 +60,85 @@ try{
   const revoke=await q.signed('Membership',{...f.head,membership_epoch:3,key_epoch:2,previous_digest:await q.digest(f.head),operation:'revoke',members:f.head.members.map(m=>m.device_id===f.device.deviceId?{...m,status:'REVOKED',revoked_at:1}:m)},f.owner.signing.privateKey);
   try{await receiver.receive(f.project.id,next,{beforeCommit:async()=>{await installer.revoke(f.project.id,[f.boot,f.head,revoke]);}});}catch(e){denied=e.message==='AUTHORIZATION_NOT_READY';if(!denied)throw e;}
   assert(denied&&(await q.meta('relay-cursor:'+f.project.id)).cursor===2,'authorization CAS prevents stale receive');passed.push('authorization-generation-cas');
-  passed.push(...await q.receivedRunWorkbench(q));passed.push(...await q.remoteOnlyWorkbench(q));
+  passed.push(...await q.emptyPages(q));passed.push(...await q.receivedRunWorkbench(q));passed.push(...await q.remoteOnlyWorkbench(q));
   assert(typeof q.manualReceipts==='function','native manual receipt API missing');passed.push(...await q.manualReceipts(q));
   passed.push(...await q.conflictProposals(q));passed.push(...await q.adversarial(q));passed.push(...await q.identityCollisions(q));return passed;
  }),90000);
  nativeUiStage=true;
+ await expect.poll(()=>page.evaluate(()=>typeof window.receiveQA.mountSaveFailureWorkbench)).toBe('function');
+ await withNativeUiCleanup(async()=>{
+  await page.evaluate(()=>window.receiveQA.mountSaveFailureWorkbench(window.receiveQA));
+  const body=page.getByLabel('笔记正文',{exact:true});await expect(body).toHaveValue('SYNTHETIC existing pending');
+  for(const fault of ['Quota','Abort']){
+   const before=await page.evaluate(()=>window.receiveQA.saveFailureUI.all());
+   const id=await page.evaluate(()=>window.receiveQA.saveFailureUI.id);
+   expect(before.meta.some(row=>row.id==='pending-operation:'+id)).toBe(true);
+   expect(before.meta.some(row=>row.id==='received-heads:'+id)).toBe(true);
+   expect(before.meta.some(row=>row.id.startsWith('operation-base:'))).toBe(true);
+   const dirty='SYNTHETIC unsaved '+fault;await body.fill(dirty);
+   await page.evaluate(fault=>window.receiveQA.commands['injectNext'+fault](),fault);
+   await page.getByRole('button',{name:'保存到本机',exact:true}).click();
+   await expect(page.getByRole('alert')).toContainText('尚未保存');await expect(body).toHaveValue(dirty);
+   expect(await page.evaluate(()=>window.receiveQA.saveFailureUI.all())).toEqual(before);
+   await page.screenshot({path:join(output,'save-failed-'+fault.toLowerCase()+'.png'),fullPage:true});
+   await page.getByRole('button',{name:'保存到本机',exact:true}).click();await expect(page.getByTestId('local-save')).toHaveText('已保存到本机');
+   const after=await page.evaluate(()=>window.receiveQA.saveFailureUI.all());expect(after.operations).toHaveLength(before.operations.length+1);expect(after.audit).toHaveLength(before.audit.length+1);
+   expect(after.objects.find(row=>row.id===id).body).toBe(dirty);expect(after.objects.find(row=>row.id===id).local_edit_version).toBe(before.objects.find(row=>row.id===id).local_edit_version+1);
+   const pending=after.meta.find(row=>row.id==='pending-operation:'+id),base=after.meta.find(row=>row.id==='operation-base:'+pending.operation_id);
+   expect(base.predecessor_operation_id).toBe(before.meta.find(row=>row.id==='pending-operation:'+id).operation_id);
+   expect(base.received_heads).toEqual(before.meta.find(row=>row.id==='received-heads:'+id));
+   cases.push(fault==='Quota'?'3b-save-quota-simulation-atomic-meta-dirty-retry-once':'3b-save-real-idb-abort-atomic-meta-dirty-retry-once');
+  }
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{document.activeElement?.blur();scrollTo(0,0);});
+  const skip=page.getByRole('link',{name:'跳转到内容'});expect(await skip.evaluate(el=>getComputedStyle(el).clipPath)).toBe('inset(50%)');await skip.focus();expect((await skip.boundingBox()).y).toBeGreaterThanOrEqual(0);await skip.click();await expect(page.locator('#main')).toBeFocused();expect(await skip.evaluate(el=>getComputedStyle(el).clipPath)).toBe('inset(50%)');
+  await page.screenshot({path:join(output,'workbench-mobile.png'),fullPage:true});cases.push('skiplink-hidden-unfocused-visible-focused-main-target');
+  await page.setViewportSize({width:1280,height:900});
+ },()=>page.evaluate(()=>window.receiveQA.saveFailureUI?.unmount()));
  await withNativeUiCleanup(async()=>{
   await page.evaluate(()=>window.receiveQA.mountConflictUI(window.receiveQA));
-  await page.getByRole('button',{name:/^比较 /}).click();
+  await page.getByTestId('compare-conflict').click();
+  await expect(page.getByRole('region',{name:'字段三方比较'}).locator('p').filter({hasText:/^本地分支 · /})).toHaveCount(2);
   await expect(page.getByLabel('笔记正文提案',{exact:true})).toHaveValue('');
   await expect(page.getByRole('button',{name:'保存离线提案（待人工批准）'})).toBeDisabled();
   await page.getByLabel('笔记正文提案',{exact:true}).fill('SYNTHETIC UI retained proposal');
   await page.evaluate(()=>window.receiveQA.conflictUI.addThird());
+  await expect.poll(()=>page.evaluate(()=>typeof window.receiveQA.conflictUI.release)).toBe('function');
+  const beforeStale=await page.evaluate(()=>window.receiveQA.conflictUI.durable());
   await page.getByRole('button',{name:'保存离线提案（待人工批准）'}).click();
-  await expect(page.getByRole('alert')).toContainText('输入已保留');
+  await expect(page.getByRole('alert')).toHaveCount(2);await expect(page.getByTestId('conflict-error')).toContainText('输入已保留');
+  await expect(page.getByTestId('conflict-error')).toContainText('CONFLICT_CHANGED');
+  expect(await page.evaluate(()=>window.receiveQA.conflictUI.submitted)).toEqual(await page.evaluate(()=>window.receiveQA.conflictUI.initial));
+  expect(await page.evaluate(()=>window.receiveQA.conflictUI.durable())).toEqual(beforeStale);
+  await expect(page.getByLabel('笔记正文提案',{exact:true})).toHaveValue('SYNTHETIC UI retained proposal');await expect(page.getByTestId('record-sync-status').getByRole('alert')).toContainText('状态读取失败');
+  await page.screenshot({path:join(output,'conflict-two-alerts-stale.png'),fullPage:true});
+  await page.evaluate(()=>window.receiveQA.conflictUI.release());
   await expect(page.getByLabel('笔记正文提案',{exact:true})).toHaveValue('SYNTHETIC UI retained proposal');
-  await page.getByRole('button',{name:/^比较 /}).click();
+  await page.getByTestId('compare-conflict').click();
   await expect(page.getByText('SYNTHETIC UI third',{exact:true})).toBeVisible();
   await page.getByLabel('笔记正文提案',{exact:true}).fill('SYNTHETIC UI final proposal');
   await page.getByRole('button',{name:'保存离线提案（待人工批准）'}).click();
-  await expect(page.getByText('提案已保存到本机：CANDIDATE，待人工批准。冲突收束不等于已接受。',{exact:true})).toBeVisible();
+  await expect(page.getByText('提案已保存到本机：候选，待人工批准。冲突收束不等于已接受。',{exact:true})).toBeVisible();
+  await page.getByTestId('compare-conflict').click();await page.getByRole('region',{name:'字段三方比较'}).screenshot({path:join(output,'conflict-ui.png')});
   cases.push('native-conflict-field-ui-explicit-choice-stale-retention-candidate');
+  cases.push('native-record-status-read-error-plus-stale-conflict-two-alerts-frozen-cas-deferred-refresh');
  },()=>page.evaluate(()=>window.receiveQA.conflictUI?.unmount()));
 
+ await withNativeUiCleanup(async()=>{
+  await page.evaluate(()=>window.receiveQA.mountContextConflictUI(window.receiveQA));
+  await page.getByTestId('compare-conflict').click();
+  await expect(page.getByText('SYNTHETIC base repository',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('冻结代码仓库提案',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('冻结实验字段提案',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('unknown_key提案',{exact:true})).toHaveValue('SYNTHETIC unknown retained');
+  const details=page.getByText('对象与分支标识',{exact:true}).locator('..');await expect(details).not.toHaveAttribute('open');
+  await page.getByLabel('记录类型提案',{exact:true}).fill('simulation');
+  await page.getByLabel('冻结代码仓库提案',{exact:true}).fill('SYNTHETIC selected repository');
+  await page.getByLabel('冻结实验字段提案',{exact:true}).fill('SYNTHETIC retained other run type');
+  await page.getByRole('region',{name:'字段三方比较'}).screenshot({path:join(output,'conflict-context-fields.png')});
+  await page.getByRole('button',{name:'保存离线提案（待人工批准）'}).click();
+  expect(await page.evaluate(()=>window.receiveQA.contextConflictUI.submitted.context_data)).toEqual({repository:'SYNTHETIC selected repository',remote_only:'SYNTHETIC retained other run type',unknown_key:'SYNTHETIC unknown retained'});
+  cases.push('presentation-frozen-module-context-labels-cross-run-type-and-unknown-preserved');
+ },()=>page.evaluate(()=>window.receiveQA.contextConflictUI?.unmount()));
  await withNativeUiCleanup(async()=>{
   await page.evaluate(()=>window.receiveQA.mountAccessibleWorkbench(window.receiveQA));
   await page.locator('button.qa-record').filter({hasText:'SYNTHETIC C manual Run'}).click();

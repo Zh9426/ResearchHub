@@ -1,0 +1,178 @@
+{
+  "scope": "SYNTHETIC isolated Linux loopback first attempt; no production claim",
+  "sourceCommit": "090059c5d5abebe74c699f974bdbdde705778584",
+  "run_id": "37959069379",
+  "attempt": 1,
+  "status": "INCOMPLETE",
+  "jobs_passed": 12,
+  "jobs_failed": 5,
+  "chromium": "156.0.8078.4",
+  "retries": 0,
+  "TLS_001": "OPEN",
+  "PC013": "OPEN",
+  "PRODUCTION_READY": false,
+  "PHYSICAL_MOBILE_VERIFIED": false,
+  "failure_matrix": [
+    {
+      "case": "reopen",
+      "status": "failed",
+      "phase": "IDEMPOTENT_ECHO",
+      "operation": "B_SYNC",
+      "checks_passed": [
+        "offline_cold_start",
+        "same_profile_reopened",
+        "all_b_pids_exited_before_reopen",
+        "local_operations_preserved",
+        "local_audit_preserved",
+        "remote_ids_match"
+      ]
+    },
+    {
+      "case": "pc-offline",
+      "status": "failed",
+      "phase": "PC_START",
+      "operation": "OWNED_PC_START",
+      "checks_passed": []
+    },
+    {
+      "case": "independent-echo",
+      "status": "failed",
+      "phase": "IDEMPOTENT_ECHO",
+      "operation": "B_SYNC",
+      "checks_passed": [
+        "local_operations_preserved",
+        "local_audit_preserved",
+        "remote_ids_match"
+      ]
+    },
+    {
+      "case": "ack-loss",
+      "status": "failed",
+      "phase": "IDEMPOTENT_ECHO",
+      "operation": "B_SYNC",
+      "checks_passed": [
+        "same_profile_reopened",
+        "all_b_pids_exited_before_reopen",
+        "local_operations_preserved",
+        "local_audit_preserved",
+        "exact_request_body_repeated",
+        "cached_envelope_unchanged",
+        "remote_ids_match"
+      ]
+    },
+    {
+      "case": "revoked-write",
+      "status": "passed",
+      "phase": "COMPLETE",
+      "operation": "NONE",
+      "checks_passed": [
+        "owner_revoked_old_sync_rejected",
+        "local_operations_preserved",
+        "local_audit_preserved"
+      ]
+    },
+    {
+      "case": "historical-bootstrap",
+      "status": "passed",
+      "phase": "COMPLETE",
+      "operation": "NONE",
+      "checks_passed": [
+        "bootstrap_no_business_or_cursor"
+      ]
+    },
+    {
+      "case": "privacy",
+      "status": "passed",
+      "phase": "COMPLETE",
+      "operation": "NONE",
+      "checks_passed": [
+        "local_operations_preserved",
+        "local_audit_preserved",
+        "remote_ids_match"
+      ]
+    }
+  ],
+  "conflict": {
+    "status": "failed",
+    "phase": "CONFLICT_STALE_COMPARE_REJECT",
+    "root_cause": "UNDETERMINED"
+  },
+  "archives": [
+    {
+      "name": "failed-attempt-logs.zip",
+      "sha256": "696ece63236236c2eac2414f54e6461ea60f64fcfdd0fcdfb802a9ebc7ebb295",
+      "bytes": 691707
+    },
+    {
+      "name": "tls-stages.zip",
+      "sha256": "9bcabad3f0f8de13255e9ce0efcfd123943c4eb48dd678458122733af63c1ecc",
+      "bytes": 14070
+    },
+    {
+      "name": "browser-local-qa.zip",
+      "sha256": "58d08025b678bb63216a2d9a8d74b6a236051d12e46fa12ac3285a3779330b35",
+      "bytes": 2104950
+    },
+    {
+      "name": "browser-security-qa.zip",
+      "sha256": "f773bd38964db67ab8b75817eddff82e5e79e18e466c24eb004bc19bf682fde5",
+      "bytes": 1081
+    },
+    {
+      "name": "browser-network-qa.zip",
+      "sha256": "92c5d685054fb1b9c572a38477c20aaab4c70c3bab0434bfc41b61de358b01f0",
+      "bytes": 154121
+    },
+    {
+      "name": "browser-conflict-qa.zip",
+      "sha256": "060cef464c7e2bcd8209661605b0ab010a2efb8888b726bda617ec51b8202740",
+      "bytes": 6668
+    },
+    {
+      "name": "browser-import-hdsp-qa.zip",
+      "sha256": "643257fc2708c6b8da4728c7447b54d2a53deedd17ab388add36ccc7b216821d",
+      "bytes": 246106
+    },
+    {
+      "name": "browser-import-ice-sonocuring-qa.zip",
+      "sha256": "1eb5f04c3966a71664709c0f822b4b8d18587e1fc8e91eed8f5959ff9b6b4cc4",
+      "bytes": 250647
+    },
+    {
+      "name": "browser-failure-reopen-qa.zip",
+      "sha256": "83dae4f65aa42244909f19495512e906209ed42d129dce296b23ce5d11043e8b",
+      "bytes": 4056
+    },
+    {
+      "name": "browser-failure-pc-offline-qa.zip",
+      "sha256": "63bb29ad58552eca091eb2893d7c2893a0d4744bc538ccdb3587cc9875da29f4",
+      "bytes": 2671
+    },
+    {
+      "name": "browser-failure-independent-echo-qa.zip",
+      "sha256": "7a30c0d344792328415d70275cf62b487caf584daf83cfab523db33b83118b04",
+      "bytes": 4094
+    },
+    {
+      "name": "browser-failure-ack-loss-qa.zip",
+      "sha256": "a2a8459e25960288aea492d92ab20b454242f61a37324b8b1cf49a6bd592ac57",
+      "bytes": 4381
+    },
+    {
+      "name": "browser-failure-revoked-write-qa.zip",
+      "sha256": "fb767d80c2627c2d58f7df5f6f675eae9b7be8aae7fd00fbdcce3cf5d310e6d2",
+      "bytes": 3649
+    },
+    {
+      "name": "browser-failure-historical-bootstrap-qa.zip",
+      "sha256": "5a784ae60b5b24acca1e79ce02ed97432e5380794b5de51afdfdc7a3f08af1a1",
+      "bytes": 3653
+    },
+    {
+      "name": "browser-failure-privacy-qa.zip",
+      "sha256": "59034f3f6352505d08cb224b2db4e97942c93348ee8543d0e18c8308def82b25",
+      "bytes": 3633
+    }
+  ],
+  "note": "checks_passed includes completed assertions only; a failed case remains failed. Private raw logs and profiles are excluded."
+}

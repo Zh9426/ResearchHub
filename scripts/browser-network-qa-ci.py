@@ -24,6 +24,62 @@ PUBLIC_BROWSER = Path('/opt/rh-qa-browser')
 APP = ROOT / 'apps/browser-qa'
 
 
+def safe_service_diagnostics(raw):
+    """Rebuild complete, small, exact-schema PC markers; stderr is private."""
+    result = {'lastStage': None, 'primaryFailure': None, 'cleanupFailure': None}
+    allowed = {
+        'stage': set('OWNER_CHECK SOCKET_CREATE SOCKET_BIND SOCKET_LISTEN OWNER_CREATE APP_INIT SERVER_RUN OWNER_CLEANUP'.split()),
+        'event': {'ENTER', 'FAILED', 'COMPLETE'},
+        'errno': {'NONE', 'EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL', 'OTHER'},
+        'code': {'NONE', 'OWNER_FILE_PRESENT', 'OS_ERROR', 'OTHER'},
+        'errorType': set('NONE OSError PermissionError FileExistsError FileNotFoundError RuntimeError ValueError TypeError SystemExit KeyboardInterrupt OTHER'.split()),
+    }
+    def pairs(items):
+        obj = {}
+        for key, value in items:
+            if key in obj: raise ValueError()
+            obj[key] = value
+        return obj
+    for line in raw.splitlines(keepends=True):
+        if len(line) > 512 or not line.endswith(b'\n') or not line.startswith(b'PC_QA_DIAGNOSTIC '):
+            continue
+        try:
+            value = json.loads(line[len(b'PC_QA_DIAGNOSTIC '):], object_pairs_hook=pairs)
+            if not isinstance(value, dict) or set(value) != {'version', *allowed}:
+                continue
+            if type(value['version']) is not int or value['version'] != 1:
+                continue
+            if any(not isinstance(value[k], str) or value[k] not in choices for k, choices in allowed.items()):
+                continue
+            if value['event'] != 'FAILED' and any(value[k] != 'NONE' for k in ('errno','code','errorType')):
+                continue
+            row = {'version': 1, **{key: value[key] for key in allowed}}
+            result['lastStage'] = row['stage']
+            if row['event'] == 'FAILED':
+                key = 'cleanupFailure' if row['stage'] == 'OWNER_CLEANUP' else 'primaryFailure'
+                if result[key] is None: result[key] = row
+        except (ValueError, TypeError, UnicodeError):
+            continue
+    return result
+
+
+def safe_service_exit(code):
+    signals = {1:'SIGHUP', 2:'SIGINT', 3:'SIGQUIT', 4:'SIGILL', 5:'SIGTRAP', 6:'SIGABRT',
+               7:'SIGBUS', 8:'SIGFPE', 9:'SIGKILL', 11:'SIGSEGV', 13:'SIGPIPE', 14:'SIGALRM', 15:'SIGTERM'}
+    if code is None: return {'exitCode': 'STILL_RUNNING', 'signal': None}
+    if type(code) is int and 0 <= code <= 255: return {'exitCode': code, 'signal': None}
+    if type(code) is int and -code in signals: return {'exitCode': None, 'signal': signals[-code]}
+    return {'exitCode': 'UNKNOWN', 'signal': None}
+
+
+def service_failure_evidence(stage, code, raw, failure_code='OWNED_SERVICE_EXITED'):
+    if failure_code not in {'OWNED_SERVICE_EXITED','OWNED_SERVICE_START_TIMEOUT','SPAWN_ERROR'}:
+        raise ValueError('UNKNOWN_SERVICE_FAILURE')
+    exit_status = {'exitCode':'SPAWN_ERROR','signal':None} if failure_code == 'SPAWN_ERROR' else safe_service_exit(code)
+    return {'stage': stage, 'failureCode': failure_code, **exit_status, **safe_service_diagnostics(raw),
+            'privateLogSha256': hashlib.sha256(raw).hexdigest()}
+
+
 def safe_diagnostics(raw):
     """Classification only; never return fragments of untrusted/private logs."""
     patterns = {'ACCESS_DENIED': (b'EACCES', b'Permission denied'),
@@ -236,14 +292,16 @@ def main(scenario='baseline'):
             process = subprocess.Popen(args, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         except OSError:
             log.flush()
-            evidence['stages'].append({'stage': current_stage, 'exitCode': 'SPAWN_ERROR',
-                'privateLogSha256': hashlib.sha256(Path(log.name).read_bytes()).hexdigest()})
+            evidence['stages'].append(service_failure_evidence(current_stage, None, log_path.read_bytes(), 'SPAWN_ERROR'))
             save()
             raise StageFailure(current_stage) from None
         services.append((name, process, log_path))
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if process.poll() is not None:
+                log.flush()
+                evidence['stages'].append(service_failure_evidence(current_stage, process.returncode, log_path.read_bytes()))
+                save()
                 raise RuntimeError('OWNED_SERVICE_EXITED')
             try:
                 with urlopen(origin, timeout=1) as response:
@@ -253,6 +311,9 @@ def main(scenario='baseline'):
                         return
             except OSError:
                 time.sleep(0.1)  # Startup readiness only, never test/business retries.
+        log.flush()
+        evidence['stages'].append(service_failure_evidence(current_stage, process.poll(), log_path.read_bytes(), 'OWNED_SERVICE_START_TIMEOUT'))
+        save()
         raise RuntimeError('OWNED_SERVICE_START_TIMEOUT')
 
     try:
@@ -452,7 +513,8 @@ def main(scenario='baseline'):
         for log in logs:
             log.close()
         evidence['ownedServiceResults'] = [
-            {'service': name, 'exitCode': process.poll() if process.poll() is not None else 'STILL_RUNNING',
+            {'service': name, **safe_service_exit(process.poll()),
+             **safe_service_diagnostics(log_path.read_bytes()),
              'privateLogSha256': hashlib.sha256(log_path.read_bytes()).hexdigest()}
             for name, process, log_path in services]
         # A timed-out sudo child can leave Chromium descendants. These UIDs were

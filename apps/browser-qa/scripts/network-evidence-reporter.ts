@@ -7,6 +7,26 @@ const phases=new Set('START BROWSER_LAUNCH BROWSER_VERSION UNTRUSTED_CA HOSTNAME
 for(const phase of 'CONFLICT_BASE CONFLICT_SAME_BASE_EDITS CONFLICT_OFFLINE_PROPOSAL CONFLICT_STALE_COMPARE_REJECT CONFLICT_CANDIDATE_CONVERGENCE CONFLICT_COMPLETE'.split(' '))phases.add(phase);
 for(const phase of 'IMPORT_SOURCE_UI IMPORT_SOURCE_PREPARED IMPORT_NORMAL_PAIRING IMPORT_PREVIEW IMPORT_CONFIRM IMPORT_NATIVE_SEND IMPORT_PC_RETURN IMPORT_COMPLETE'.split(' '))phases.add(phase);
 export function safePhase(value:unknown){return typeof value==='string'&&phases.has(value)?value:'START';}
+export function safeConflictDiagnostic(value:unknown){
+ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
+ const exact=(v:Record<string,unknown>,keys:string[])=>Object.keys(v).sort().join(',')===[...keys].sort().join(',');
+ if(!object(value)||!exact(value,['version','command','alerts'])||value.version!==1)return null;
+ const {command,alerts}=value;if(!object(command)||!object(alerts))return null;
+ let safeCommand:Record<string,unknown>,safeAlerts:Record<string,unknown>;
+ if(command.state==='UNAVAILABLE'&&exact(command,['state']))safeCommand={state:'UNAVAILABLE'};
+ else{
+  if(!exact(command,['state','kind','status','errorCode'])||command.state!=='AVAILABLE'||command.kind!=='PC_RESOLVE'||!Number.isInteger(command.status)||Number(command.status)<100||Number(command.status)>599||(typeof command.errorCode!=='string'||!['HEADS_CAS','WORK_CAS','UNKNOWN'].includes(command.errorCode)))return null;
+  safeCommand={state:'AVAILABLE',kind:'PC_RESOLVE',status:command.status,errorCode:command.errorCode};
+ }
+ if(alerts.state==='UNAVAILABLE'&&exact(alerts,['state']))safeAlerts={state:'UNAVAILABLE'};
+ else{
+  const counts=['total','conflict','recordStatus','other'],flags=['conflictChanged','inputRetained','statusReadFailed'];
+  if(!exact(alerts,['state',...counts,...flags])||alerts.state!=='AVAILABLE'||counts.some(k=>!Number.isSafeInteger(alerts[k])||Number(alerts[k])<0||Number(alerts[k])>10000)||flags.some(k=>typeof alerts[k]!=='boolean'))return null;
+  if(alerts.total!==Number(alerts.conflict)+Number(alerts.recordStatus)+Number(alerts.other))return null;
+  safeAlerts={state:'AVAILABLE',total:alerts.total,conflict:alerts.conflict,recordStatus:alerts.recordStatus,other:alerts.other,conflictChanged:alerts.conflictChanged,inputRetained:alerts.inputRetained,statusReadFailed:alerts.statusReadFailed};
+ }
+ return {version:1,command:safeCommand,alerts:safeAlerts};
+}
 const manualCodes=new Set('RELAY_REJECTED RESPONSE_MISSING RESPONSE_TOO_LARGE NONCANONICAL_RESPONSE MAPPING_NOT_CONVERTED MAPPING_CAS_MISMATCH BINDING_CHANGED ENVELOPE_NOT_READY SEALED_MISSING IDENTITY_COLLISION BUSINESS_ABORTED VAULT_IDENTITY_MISMATCH VAULT_MISSING_OR_INCOMPLETE VAULT_INITIALIZATION_INCOMPLETE VAULT_AUTHORIZATION_MISMATCH AUTHORIZATION_CHANGED AUTHORIZATION_NOT_READY MANUAL_CLAIM_LOST MANUAL_SYNC_BUSY OPERATION_BASE_REQUIRED OPERATION_DEPENDENCY_CYCLE EXACT_PEER_TARGET_REQUIRED HISTORICAL_EPOCH_BLOCKED PEER_RECEIPT_CAS PEER_RECEIPT_CHANGED PEER_RECEIPT_RELAY_MISMATCH RECEIPT_CAS RELAY_RECEIPT_CHANGED RELAY_RECEIPT_MISMATCH INVALID_SIGNATURE INVALID_ENVELOPE DEPENDENCY_REQUIRED SYNC_NETWORK_UNCONFIRMED SYNC_BLOCKED MANUAL_FAILURE_UNCLASSIFIED'.split(' '));
 export function safeManualDiagnostic(value:unknown){const match=typeof value==='string'?/^Error: ([A-Z_]+)$/.exec(value):null;return match&&manualCodes.has(match[1])?match[1]:'MANUAL_FAILURE_UNCLASSIFIED';}
 export function safeBaselineDiagnostic(value:unknown){
@@ -69,6 +89,6 @@ export default class NetworkReporter implements Reporter{
   const dir=process.env.RH_B2_RESULTS!,path=resolve(dir,'phase.json');const p=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{};
   const cleanupPath=resolve(dir,'cleanup.json'),cleanup=existsSync(cleanupPath)?JSON.parse(readFileSync(cleanupPath,'utf8')):{};
    const count=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>=0?Number(v):0;
-  writeFileSync(resolve(dir,'summary.json'),JSON.stringify({scope:'SYNTHETIC actual Linux Chromium TLS and browser Fetch',status:result.status,tlsCase:process.env.RH_B2_TLS_CASE==='trusted'?'trusted':'untrusted',buildHash:process.env.RH_B2_BUILD_HASH,sourceCommit:/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA:null,node:process.version,os:{platform:os.platform(),release:os.release(),arch:os.arch()},nss:'dedicated-user-modern-nssdb',retries:0,errors:this.errors,cleanup:safeCleanup(cleanup),errorDiagnostics:[...this.errorDiagnostics].sort(),tests:this.rows,phase:safePhase(p.phase),baselineDiagnostic:safeBaselineDiagnostic(p.baselineDiagnostic),diagnostic:diagnostics.has(p.diagnostic)?p.diagnostic:null,preflights:count(p.preflights),signedPosts:count(p.signedPosts),chromium:typeof p.chromium==='string'&&/^\d+(\.\d+){1,3}$/.test(p.chromium)?p.chromium:null,hostnameMapping:'MAP localhost 127.0.0.1; original https localhost URL retained'},null,2),{mode:0o600});
+  writeFileSync(resolve(dir,'summary.json'),JSON.stringify({scope:'SYNTHETIC actual Linux Chromium TLS and browser Fetch',status:result.status,tlsCase:process.env.RH_B2_TLS_CASE==='trusted'?'trusted':'untrusted',buildHash:process.env.RH_B2_BUILD_HASH,sourceCommit:/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA:null,node:process.version,os:{platform:os.platform(),release:os.release(),arch:os.arch()},nss:'dedicated-user-modern-nssdb',retries:0,errors:this.errors,cleanup:safeCleanup(cleanup),errorDiagnostics:[...this.errorDiagnostics].sort(),tests:this.rows,phase:safePhase(p.phase),baselineDiagnostic:safeBaselineDiagnostic(p.baselineDiagnostic),conflictDiagnostic:safeConflictDiagnostic(p.conflictDiagnostic),diagnostic:diagnostics.has(p.diagnostic)?p.diagnostic:null,preflights:count(p.preflights),signedPosts:count(p.signedPosts),chromium:typeof p.chromium==='string'&&/^\d+(\.\d+){1,3}$/.test(p.chromium)?p.chromium:null,hostnameMapping:'MAP localhost 127.0.0.1; original https localhost URL retained'},null,2),{mode:0o600});
  }
 }

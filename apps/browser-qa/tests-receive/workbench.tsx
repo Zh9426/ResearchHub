@@ -74,3 +74,16 @@ export async function mountAccessibleWorkbench(q:any,pc=false){
  q.unmountAccessibleWorkbench=()=>{root.unmount();host.remove();history.replaceState(null,'','/');};
  root.render(<QaShell sync pc={pc}><Workbench adapter={{sync:true,pc,initialize:async()=>{},commands}} extension={({refresh,snapshot})=><><JoinPanel refresh={refresh}/><BindingPanel refreshToken={snapshot}/></>}/></QaShell>);
 }
+
+/** Actual 3B LocalCommandService (captureSyncBase=true), existing pending + received base. */
+export async function mountSaveFailureWorkbench(q:any){
+ const f=await q.fixture();await(await q.sealer.authorization()).install(f.wrapper,{ownerRoot:f.binding.trust.owner_root,recoveryRoot:f.binding.trust.recovery_root,grant:f.grant});
+ const tx=f.transaction('SYNTHETIC save failure baseline');await(await q.sealer.receiver()).receive(f.project.id,await f.page([tx]));
+ const original=(await q.commands.snapshot()).objects.find((o:any)=>o.id===tx.changes[0].object_id);
+ const saved=await q.commands.save({...original,body:'SYNTHETIC existing pending'});
+ const commands={save:q.commands.save.bind(q.commands),setHighlight:q.commands.setHighlight.bind(q.commands),injectNextAbort:q.commands.injectNextAbort.bind(q.commands),notifications:q.commands.notifications,snapshot:async()=>q.commands.snapshot()};commands.snapshot=async()=>{const current=await q.commands.snapshot();return {...current,projects:current.projects.filter((p:any)=>p.id===f.project.id),objects:current.objects.filter((o:any)=>o.project_id===f.project.id)};};
+ const all=async()=>{const db=await q.open();try{return await new Promise((ok,no)=>{const t=db.transaction(['objects','operations','audit','meta'],'readonly'),rows:Record<string,unknown>={};for(const name of ['objects','operations','audit','meta']){const r=t.objectStore(name).getAll();r.onsuccess=()=>{rows[name]=r.result;};}t.oncomplete=()=>ok(rows);t.onabort=()=>no(t.error);});}finally{db.close();}};
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);history.replaceState(null,'',`/projects/${f.project.route_alias}/notes/${saved.id}`);
+ q.saveFailureUI={all,id:saved.id,unmount:()=>{root.unmount();host.remove();history.replaceState(null,'','/');}};
+ root.render(<QaShell sync><Workbench adapter={{sync:true,commands,initialize:async()=>{}}}/></QaShell>);
+}

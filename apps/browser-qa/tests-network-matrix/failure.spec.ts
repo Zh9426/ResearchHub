@@ -94,11 +94,11 @@ test('failure matrix uses native UI and owned real services',async()=>{
   expect((await durable(b)).projects).toHaveLength(0);const receipt=await pair(b,pc);
   if(scenario==='historical-bootstrap') {
    mark('BOOTSTRAP_HISTORY');await pc.getByRole('button',{name:'新建 Note',exact:true}).click();await pc.getByLabel('标题',{exact:true}).fill('SYNTHETIC before first B install');await pc.getByLabel('笔记正文',{exact:true}).fill('SYNTHETIC history requires bootstrap');await save(pc);await sync(pc);
-   await action('VERIFY_DURABLE_COUNTS');await b.getByLabel('PC 完成回执与签名绑定').fill(receipt);await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toContainText('BOOTSTRAP_REQUIRED',{timeout:30000});
+   await action('VERIFY_DURABLE_COUNTS');await b.getByLabel('PC 完成回执与签名绑定').fill(receipt);await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toContainText('需要可信历史恢复',{timeout:30000});await b.getByText('加入诊断',{exact:true}).click();await expect(b.getByTestId('join-diagnostic')).toContainText('BOOTSTRAP_REQUIRED');
    const state=await durable(b);for(const field of ['projects','objects','operations','audit','kernel','cursor'])expect(state[field]).toEqual([]);checks.bootstrap_no_business_or_cursor=true;
    await action('VERIFY_DURABLE_COUNTS');await action('CASE_FINISH');mark('COMPLETE');return;
   }
-  await b.getByLabel('PC 完成回执与签名绑定').fill(receipt);await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toHaveText('加入完成 · VERIFIED · Relay hello 已确认',{timeout:30000});await expect(b.getByRole('button',{name:'新建 Run',exact:true})).toBeVisible();
+  await b.getByLabel('PC 完成回执与签名绑定').fill(receipt);await b.getByRole('button',{name:'验证回执并加入'}).click();await expect(b.getByTestId('join-status')).toHaveText('加入完成 · 已验证中继连接',{timeout:30000});await expect(b.getByRole('button',{name:'新建 Run',exact:true})).toBeVisible();
   if(scenario==='reopen') {await b.getByRole('button',{name:'初始化离线资源',exact:true}).click();await expect(b.getByTestId('offline-status')).toHaveText('离线资源已就绪');}
   mark('LOCAL_UI');
   if(['reopen','independent-echo'].includes(scenario))await bContext.setOffline(true);

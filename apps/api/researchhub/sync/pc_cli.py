@@ -5,9 +5,57 @@ import os
 import secrets
 import socket
 import re
+import sys
+import errno
+from contextlib import contextmanager
 from urllib.request import Request, urlopen
 import uvicorn
 from .pc_qa import ROOT,ORIGIN,create_app
+
+
+@contextmanager
+def diagnostic_stage(stage, failure_code=None, *, always_run=False):
+    """Fixed metadata only. Diagnostic I/O must never replace lifecycle errors."""
+    def emit(event, error=None):
+        number = getattr(error, 'errno', None) if isinstance(error, OSError) else None
+        symbol = {errno.EADDRINUSE:'EADDRINUSE', errno.EACCES:'EACCES',
+                  errno.EADDRNOTAVAIL:'EADDRNOTAVAIL'}.get(number, 'OTHER' if number is not None else 'NONE')
+        kind = type(error).__name__ if error is not None else 'NONE'
+        if kind not in {'NONE','OSError','PermissionError','FileExistsError','FileNotFoundError',
+                        'RuntimeError','ValueError','TypeError','SystemExit','KeyboardInterrupt'}:
+            kind = 'OTHER'
+        row = {'version':1, 'stage':stage, 'event':event, 'errno':symbol,
+               'code': 'NONE' if error is None else failure_code or ('OS_ERROR' if isinstance(error,OSError) else 'OTHER'),
+               'errorType':kind}
+        print('PC_QA_DIAGNOSTIC '+json.dumps(row,separators=(',',':')),file=sys.stderr,flush=True)
+    diagnostic_errors = []
+    try:
+        emit('ENTER')
+    except BaseException as error:
+        if not always_run: raise
+        diagnostic_errors.append(error)
+    try:
+        yield
+    except BaseException as error:
+        try:
+            emit('FAILED',error)
+        except BaseException as diagnostic_error:
+            if always_run:
+                raise BaseExceptionGroup('PC_QA_CLEANUP_AND_DIAGNOSTIC_FAILED',
+                                         [error, *diagnostic_errors, diagnostic_error]) from None
+            raise error from diagnostic_error
+        if diagnostic_errors:
+            raise BaseExceptionGroup('PC_QA_CLEANUP_AND_DIAGNOSTIC_FAILED',
+                                     [error, *diagnostic_errors]) from None
+        raise
+    else:
+        try:
+            emit('COMPLETE')
+        except BaseException as error:
+            if not always_run: raise
+            diagnostic_errors.append(error)
+        if diagnostic_errors:
+            raise BaseExceptionGroup('PC_QA_CLEANUP_DIAGNOSTIC_FAILED',diagnostic_errors)
 
 def node_path(runtime,name):
     if name is None:return runtime/'node'
@@ -68,27 +116,43 @@ def main():
             if response.status!=200:raise RuntimeError('Refusing unowned service')
         print('Owned PC QA stopping');return
     if os.environ.get('HUB_SYNC_QA')!='1':raise RuntimeError('Explicit HUB_SYNC_QA=1 required')
-    if owner_file.exists():raise RuntimeError('Existing owner file; verify owned process before recovery')
+    with diagnostic_stage('OWNER_CHECK', 'OWNER_FILE_PRESENT'):
+        if owner_file.exists():raise RuntimeError('Existing owner file; verify owned process before recovery')
     # Bind first: an occupied port fails without setup or process termination.
-    sock=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
-    if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
-    sock.bind(('127.0.0.1',3315));sock.listen(128)
-    token=secrets.token_urlsafe(32);runtime.mkdir(parents=True,exist_ok=True)
+    with diagnostic_stage('SOCKET_CREATE'):
+        sock=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+        if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+    with diagnostic_stage('SOCKET_BIND'):
+        sock.bind(('127.0.0.1',3315))
+    with diagnostic_stage('SOCKET_LISTEN'):
+        sock.listen(128)
+    with diagnostic_stage('OWNER_CREATE'):
+        token=secrets.token_urlsafe(32);runtime.mkdir(parents=True,exist_ok=True)
     try:
-        with owner_file.open('x') as f:json.dump({'pid':os.getpid(),'token':token,'origin':ORIGIN},f)
-        app=create_app(module_id=args.module,runtime=selected_node,source_project=source_project)
-        app.state.stop_token=token
-        server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=3315,access_log=False,log_level='info'))
+        with diagnostic_stage('OWNER_CREATE'):
+            with owner_file.open('x') as f:json.dump({'pid':os.getpid(),'token':token,'origin':ORIGIN},f)
+        with diagnostic_stage('APP_INIT'):
+            app=create_app(module_id=args.module,runtime=selected_node,source_project=source_project)
+            app.state.stop_token=token
+            server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=3315,access_log=False,log_level='info'))
         @app.post('/_qa_stop')
         def stop():
             print('PC_QA_STAGE stop_requested',flush=True)
             server.should_exit=True
             return {'status':'stopping'}
         print('PC_QA_READY '+ORIGIN,flush=True)
-        server.run(sockets=[sock])
+        with diagnostic_stage('SERVER_RUN'):
+            server.run(sockets=[sock])
         print('PC_QA_STAGE server_run_returned',flush=True)
     finally:
-        sock.close()
-        if owner_file.exists() and json.loads(owner_file.read_text()).get('token')==token:owner_file.unlink()
+        primary_error = sys.exception()
+        try:
+            with diagnostic_stage('OWNER_CLEANUP', always_run=True):
+                sock.close()
+                if owner_file.exists() and json.loads(owner_file.read_text()).get('token')==token:owner_file.unlink()
+        except BaseException as cleanup_error:
+            if primary_error is None: raise
+            raise BaseExceptionGroup('PC_QA_PRIMARY_AND_CLEANUP_FAILED',
+                                     [primary_error, cleanup_error]) from None
 
 if __name__=='__main__':main()

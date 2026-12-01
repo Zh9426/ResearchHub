@@ -1,6 +1,32 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as reporter from './network-evidence-reporter.ts';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+test('phase-to-summary keeps conflict diagnostics without changing failed outcome or leaking fields',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'rh-diagnostic-')),previous=process.env.RH_B2_RESULTS;
+ const diagnostic={version:1,command:{state:'AVAILABLE',kind:'PC_RESOLVE',status:409,errorCode:'WORK_CAS'},alerts:{state:'UNAVAILABLE'}};
+ try{
+  process.env.RH_B2_RESULTS=dir;
+  writeFileSync(join(dir,'phase.json'),JSON.stringify({phase:'CONFLICT_STALE_COMPARE_REJECT',conflictDiagnostic:diagnostic,private:'PRIVATE_SECRET'}));
+  new reporter.default().onEnd({status:'failed'} as any);
+  let summary=JSON.parse(readFileSync(join(dir,'summary.json'),'utf8'));
+  assert.equal(summary.status,'failed');assert.deepEqual(summary.conflictDiagnostic,diagnostic);assert.equal(JSON.stringify(summary).includes('PRIVATE_SECRET'),false);
+  writeFileSync(join(dir,'phase.json'),JSON.stringify({conflictDiagnostic:{...diagnostic,body:'PRIVATE_SECRET'}}));
+  new reporter.default().onEnd({status:'failed'} as any);
+  summary=JSON.parse(readFileSync(join(dir,'summary.json'),'utf8'));assert.equal(summary.conflictDiagnostic,null);assert.equal(JSON.stringify(summary).includes('PRIVATE_SECRET'),false);
+ }finally{if(previous===undefined)delete process.env.RH_B2_RESULTS;else process.env.RH_B2_RESULTS=previous;}
+});
+
+test('conflict failure evidence strictly rebuilds metadata and rejects private fields',()=>{
+ const safe=(reporter as any).safeConflictDiagnostic;assert.equal(typeof safe,'function');
+ const good={version:1,command:{state:'AVAILABLE',kind:'PC_RESOLVE',status:409,errorCode:'HEADS_CAS'},alerts:{state:'AVAILABLE',total:2,conflict:1,recordStatus:1,other:0,conflictChanged:true,inputRetained:true,statusReadFailed:true}};
+ assert.deepEqual(safe(good),good);
+ assert.deepEqual(safe({version:1,command:{state:'UNAVAILABLE'},alerts:{state:'UNAVAILABLE'}}),{version:1,command:{state:'UNAVAILABLE'},alerts:{state:'UNAVAILABLE'}});
+ for(const value of [null,{...good,raw:'PRIVATE'}, {...good,version:true}, {...good,command:{...good.command,body:'PRIVATE'}}, {...good,command:{...good.command,errorCode:'HEADS_CAS PRIVATE'}}, {...good,command:{...good.command,status:999}}, {...good,alerts:{...good.alerts,total:999999}}, {...good,alerts:{...good.alerts,other:1}}, {...good,alerts:{...good.alerts,conflictChanged:'PRIVATE'}}, {...good,alerts:{state:'UNAVAILABLE',raw:'PRIVATE'}}])assert.equal(safe(value),null);
+});
 test('diagnostics export only six fixed enums and never private error fragments',()=>{
  assert.equal(typeof reporter.safeDiagnostics,'function');
  const secret='PRIVATE_SECRET_SENTINEL';

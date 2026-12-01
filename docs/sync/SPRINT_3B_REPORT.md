@@ -2,6 +2,8 @@
 
 本文件在本轮验收完成前不代表封版。`SPRINT_3B_QA_INTEGRATION = INCOMPLETE`；`TLS-001 = OPEN`；`PRODUCTION_READY = NO`；`PHYSICAL_MOBILE_VERIFIED = NO`。
 
+2026-12-01 续作核对：工作树仍基于 RH049 `090059c5d5abebe74c699f974bdbdde705778584`，未提交修改保留；远端分支同 SHA，main、v0.2.0 和公开状态未变。原 `D:/ResearchHub_v0.3_Sprint3B_Codex_Prompt.md` 已不可读取，当前仓库及本地可见 Git 历史未发现原文副本；用户确认可能已被清理。本次依据此前已读取并记录的设计增量、验收表及对话授权继续，不把这些记录称为附件原文。
+
 ## 基线与隔离
 
 2026-10-09，从干净工作树 `187fdfd10f34027882ed7c0f52f472b66e78295c` 继续 `codex/researchhub-v0.3`，当时远端一致。用户明确授权受控 loopback QA；仓库保持用户指定公开状态。main/v0.2.0 均保持 `4a4db4a4bd54a598f640d7de99281c15bd46e3b9`。仅合成数据，不连接生产数据库或个人浏览器 profile。
@@ -159,19 +161,19 @@ RH038规格复审另发现测试清理串行调用可能因证据写入或浏览
 | 场景 | 当前实际证据与缺口 |
 |---|---|
 | A 同一项目加入 | RH038真实Linux UI完成同一空项目加入、双hash与身份绑定；非空历史bootstrap未实现 |
-| B 离线创建与星标 | A2独立浏览器工作区已验证；同一已加入项目的端到端重开待验收 |
-| C 连续离线修改 | 稳定mapping与父链、实际浏览器正式密封已验证；真实发送待C |
+| B 离线创建与星标 | RH049 已加入项目的离线保存、全部进程关闭、同 profile 离线冷启动通过；该用例末尾重复快照断言失败，整体不计 PASS |
+| C 连续离线修改 | 稳定 mapping/父链及正式密封已验证；RH045–RH049 基础真实发送与导入历史往返通过 |
 | D Browser→PC | RH045实际Linux UI/原HTTPS/独立PG-IDB基础路径通过；完整失败矩阵待验收 |
 | E PC→Browser | RH045实际PC界面编辑回传B通过；RH046原用例回归与独立冲突网络通过，同ID/内容及dirty保留 |
-| F PC节点暂离线 | NOT VERIFIED；本机进程停止不等于宿主断电 |
-| G 双向冲突 | RH046首次真实HTTPS通过：同BASE双分支、字段比较、离线提案、PC过期比较拒绝及双端CANDIDATE收敛；第三分支由原生/独立内核向量验证 |
-| H 不同对象与回显 | NOT VERIFIED |
-| I ACK丢失/重复 | vault密文exact retry已验证；真实网络ACK丢失尚未验收 |
-| J 保存和接收失败 | 本地IDB/CAS及安全持久化负例、真实整页IDB接收已验证；完整网络失败路径待验收 |
-| K 星标字段隔离 | A2/B1本地即时保存、dirty隔离及协议映射已验证；跨端待C |
-| L 版本与身份 | v1/v2/Python/Chromium密码与身份负例已验证；完整网络路径待验收 |
-| M 浏览器网络边界 | RH038实际Linux严格TLS、直接Fetch、CORS正负例通过；Windows未验证，C业务路径仍待验收 |
-| N 撤销与旧epoch | B1 vault撤销/history负例已验证；PC真实撤销与网络待验收 |
+| F PC节点暂离线 | RH049 FAIL：owned PC 停止且 Relay 存活，PC_START 子进程退出 1，恢复未验收；不等于宿主断电 |
+| G 双向冲突 | RH046 实际同 BASE/提案/过期拒绝/候选收敛通过；RH049 原用例在过期拒绝提示断言 FAIL，当前须重新因果验收；第三分支由原生与内核向量验证 |
+| H 不同对象与回显 | RH049 FAIL：不同对象已传输，重复周期完整快照不等；不得豁免内部状态变化 |
+| I ACK丢失/重复 | RH049 FAIL：实际落盘后断开、重开、原密文重送通过，后续重复周期快照不等，幂等验收未完成 |
+| J 保存和接收失败 | 3B 保存配额模拟、真实 IDB abort、全对象/队列/审计/meta 回滚与 dirty 保留已补证；整页接收、授权与提交竞态已验证；当前网络失败仍按各例处理 |
+| K 星标字段隔离 | A2/B1 本地即时保存与 dirty 隔离已验证；RH045 基础往返、RH048 导入链包含实际星标跨端验证 |
+| L 版本与身份 | v1/v2/Python/Chromium 密码与身份负例及 RH049 原安全/内核回归通过 |
+| M 浏览器网络边界 | 实际 Linux 严格 TLS、直接 Fetch、CORS 正负例及基础业务路径已通过；Windows HTTPS 未验证 |
+| N 撤销与旧epoch | RH049 owner 实际撤销后正常周期首 GET 被拒且 pending 保留；非空历史首次加入明确阻断；已加入旧 epoch 整页阻断由原生测试单列验证 |
 | O 旧3A记录适配 | VERIFIED_IN_REAL_LOOPBACK_NETWORK；RH048 HDSP/ICE 显式归档重放及往返通过，源身份与新设备分开 |
 | P 状态真实性 | RH045签名回执实际通过；RH046冲突提案实际收敛仍CANDIDATE，历史应用与当前科研候选分列 |
 
@@ -219,11 +221,11 @@ RH038质量复审发现READY前停滞无法取得清理句柄的旧helper缺口�
 |---|---|
 | G1 项目与协议一致 | 当前切点PASS；RH048同源UUID/冻结模块的HDSP与ICE显式导入实际往返通过，原版本/父链回归保持 |
 | G2 浏览器安全接入 | 当前切点PASS；RH046 Linux正式密码、实际配对/严格TLS/Fetch回归通过；Windows HTTPS NOT VERIFIED |
-| G3 本地可靠性 | INCOMPLETE；3A回归通过不替代3B |
+| G3 本地可靠性 | 本地原生保存/接收/CAS/空页回归已通过，RH049 离线重开子步骤通过；仍待最终精确 SHA 全路径验收 |
 | G4 实际双向传输 | 当前切点PASS；RH045基础往返通过，RH046基础及冲突HTTPS场景首次通过；RH041–RH044失败证据与标签因果修复均保留 |
-| G5 冲突与幂等 | INCOMPLETE；RH046实际冲突通过，ACK丢失/已加入profile重启及失败矩阵尚待验收 |
+| G5 冲突与幂等 | FAIL / INCOMPLETE；RH049 原冲突提示断言及三个重复周期快照断言失败，需因果定位和新 SHA 验证 |
 | G6 人类体验与状态 | INCOMPLETE |
-| G7 隔离与回归 | INCOMPLETE；RH048首次CI十job通过，原TLS20轮通过但仍OPEN；新增实际往返正文/密钥隐私矩阵尚待网络验收 |
+| G7 隔离与回归 | INCOMPLETE；RH049 实际隐私正对照与扫描通过，原 TLS20轮通过但仍 OPEN；全部验收回归尚未通过 |
 
 仍在按A→B→C实施。最终A–P矩阵、实际截图、启动停止命令和最小往返步骤将在真实验收后补充；未进入Sprint3C，也未发布生产版本。
 
@@ -356,3 +358,62 @@ root另独立协议完整63项、PG conflict_proposal+pc_records共7项、Report
 root 独立 `failure-matrix-root-001`：Python35、Node24及完整typecheck PASS。实现者原故障证据与路径在忽略目录 `failure-matrix-draft/IMPLEMENTER_HANDOFF.md`；不存在七个实际网络PASS结果，尚待精确SHA首次CI。G3保存失败补证及最终UI仍未完成；整体INCOMPLETE，TLS-001/PC013 OPEN。
 
 QUALITY发现并修补P2：Playwright序列化丢弃AggregateError.errors，原始主断言/cleanup细节会丢失。保留因果RED；现于spec最外catch在序列化前使用有界privateFailure保存到忽略目录（wx/0600），原样重抛，写入失败保留两异常。公开白名单不变。root `failure-matrix-root-002` 独立Node24与typecheck通过；不得把私有写入成功当作测试成功。
+
+### RH049 首次故障矩阵 CI：12 PASS / 5 FAIL
+
+精确提交 `090059c5d5abebe74c699f974bdbdde705778584`，[run 37959069379](https://github.com/Zh9426/ResearchHub/actions/runs/37959069379)，attempt 1。17 个任务中 12 个通过、5 个失败，整体仍为 **INCOMPLETE**。基础往返、HDSP/ICE 导入、原安全/本地/内核回归通过；原 TLS 固定 20/20 通过不关闭 TLS-001。
+
+| 首次失败用例 | 已确认阶段与证据边界 |
+|---|---|
+| reopen | 离线冷启动、全部 B 进程退出后同 profile 重开、本地操作/审计保留及对端身份检查通过；最终 `IDEMPOTENT_ECHO / B_SYNC` 完整持久快照等值断言失败，不能将整个用例算通过。 |
+| independent-echo | 独立对象已跨端保留，但最终重复周期的完整持久快照断言失败。 |
+| ack-loss | 已观察 after_commit 落盘、受控断开、同 profile 重开、原缓存密文重送和原消息身份；最终重复周期快照断言失败，幂等 Gate 未通过。 |
+| pc-offline | PC_STOP 成功；PC_START 新子进程退出码 1，未完成恢复消费，根因待定位。 |
+| 原 conflict | `CONFLICT_STALE_COMPARE_REJECT` 阶段对“输入已保留”提示的断言失败；尚未确认是提示定位、请求时序还是拒绝行为，不能仅重跑结案。 |
+
+privacy、revoked-write、historical-bootstrap 三个独立实际网络用例通过。隐私验证包含实际 dump/BYTEA/文件/日志与可检测正对照，精确清理后零命中；不可导出的浏览器原始私钥不计入扫描。撤销用例在后续正常周期首个签名 GET 401 阻断，保留未发本地记录，不声称实际观察撤销后的 POST；历史用例证明首次加入非空项目明确阻断，不代表全量历史 bootstrap。
+
+完整证据保存在忽略目录 `storage/runtime/browser-local-qa/ci-37959069379-attempt1/`，安全摘要索引为 `storage/runtime/browser-sync-qa/rh049-ci-archive-complete.json`。原始失败日志 ZIP SHA256 `696ece63236236c2eac2414f54e6461ea60f64fcfdd0fcdfb802a9ebc7ebb295`，原 TLS ZIP `9bcabad3f0f8de13255e9ce0efcfd123943c4eb48dd678458122733af63c1ecc`；reopen ZIP `83dae4f65aa42244909f19495512e906209ed42d129dce296b23ce5d11043e8b`。其余各用例 ZIP 哈希完整保留在上述索引。不得覆盖该 attempt 或以之后成功代替因果调查。TLS-001 / PC013 继续 OPEN。
+
+公开的[首轮安全摘要](evidence/sprint3b/rh049-first-attempt-summary.json)只含阶段、已通过子断言和归档哈希；子断言通过不改变用例 FAIL。
+
+### 中文界面与 3B 本地保存失败补证
+
+`IMPLEMENTED / VERIFIED_IN_REAL_BROWSER`：对象/分支/来源完整标识收纳至详情，比较表按绑定的冻结模块逐字段显示语境，保留未知及其它记录类型已有字段，候选/星标/结果使用中文。安全加入的完整信任根、SAS 与设备指纹仍可见并须核对。手机视口的跳转链接只在聚焦时出现，键盘可跳至 main。
+
+实际 3B `captureSyncBase=true` 保存路径分别执行配额异常模拟与写入后的真实 IndexedDB abort；已有 pending/received baseline 时，objects/operations/audit/meta 全量回滚，输入仍可见。再次明确保存只增加一次操作、审计和版本，后继映射保持。配额用例是模拟异常，不是实际磁盘满；abort 是真实事务中止，不是断电。
+
+root 独立 `c-receive/rh050-root-ui-001`：Chromium156.0.8078.4、46 项 PASS、cleanup PASS、retries0，bundle SHA256 `3a0295afc4f6be164363714826959f8428b4b11a8489cfc63d5839e5b02928a3`。新增真实 RecordSyncPanel 读失败与冲突 stale 拒绝同时出现，刷新悬置时提交的完整比较 record 仍等于冻结值，持久状态零写、输入保留。此确定性测试不证明 RH049 原网络失败一定由多 alert 引起。
+
+已目视[真实保存中止与输入保留](evidence/sprint3b/c-local-save-abort.png)、[移动视口](evidence/sprint3b/c-local-mobile.png)、[双错误提示与冻结提案](evidence/sprint3b/c-local-stale-input.png)，正文为合成内容，无配对秘密。[摘要](evidence/sprint3b/c-local-ui-summary.json)包含范围与哈希。这些为 native fixture UI，不能替代普通构建的最终实际网络截图。
+
+QUALITY 另发现中文按钮使分支数量定位重复匹配：`ui-locator-red-001` 明确 Expected2 / Received4；仅将定位限定为分支说明段落，严格数量 2 不变，`ui-locator-green-001` 46 PASS、cleanup PASS。SPEC/QUALITY 复审通过。原网络 stale 全页 alert 断言未改变。类型检查及普通 3A/B/PC 构建通过；root 初次构建的沙箱 spawn EPERM（工具记录 `4be306`）和随后工作目录错误（`rh050-root-build-3a.txt`）保留，正确目录的 `rh050-root-build-*-002.txt` 才为成功结果。
+
+### 空增量页面的持久状态改写：因果复现与最小补丁
+
+实际 Chromium RED `c-receive/rh050-empty-red-20261010b` 确认：已接收合法非空页后，相同 cursor/chain 的空页仍增加 kernel generation 并重写基线，使完整业务存储发生变化。此前 a 目录为 sandbox spawn EPERM，未到产品断言。修补只在完整结构/链/vault/授权、commitGuard、授权/绑定/kernel/cursor CAS 和 scope 校验之后，对零 rows 返回原游标与空 receipts，不再写入。真实 abort 测试钩子保留；非空页面处理不改。
+
+首次 green-a 实际 FAIL：测试错误期待授权 generation 变化会报 CAS，而既有授权检查优先报 AUTHORIZATION_NOT_READY。保留该失败，只修正测试预期，不调整安全校验顺序。最终实现者 53 PASS；root 独立 `c-receive/rh050-root-empty-001` 同为 53 PASS、cleanup PASS、retries0，Chromium156.0.8078.4，bundle SHA256 `ff31eb0e86308cec0802da11c844f0cd759a7919902ede8fe8bff097906455e3`。新增 7 项涵盖初始空页无写、连续空页全存储相等、坏链、abort、commitGuard 与两类提交竞态；人为并发改动之外无额外写入。[安全摘要](evidence/sprint3b/c-empty-page-summary.json)。SPEC/QUALITY 通过。
+
+该本地因果证据解释了无变化轮询仍改写状态的机制，RH049 三个网络用例仍须新精确 SHA 实际验证；原完整快照断言保持。PC_START 与原 conflict 失败继续调查，整体 INCOMPLETE。
+
+README 已集中提供一次性 Ubuntu 桌面 QA 用户的准备、用户 NSS、两节点独立 profile 启动、正常配对/往返及 owned 停止命令；仅静态核对了这套桌面组合，尚未单独完成桌面 VM 整体验收。Linux headless 严格网络证据与手工桌面入口的验证范围分开，Windows HTTPS 仍 NOT VERIFIED。
+
+### RH050 续作：失败诊断与清理审查（2026-12-01）
+
+PC 将 OWNER_CHECK、SOCKET_CREATE/BIND/LISTEN、OWNER_CREATE、APP_INIT、SERVER_RUN、OWNER_CLEANUP 输出为固定小型 marker。harness 仅重建精确键/枚举，分别保留首个主失败与清理失败、受限退出码/信号、私有日志 SHA256；早退、超时和 spawn 错误仍失败。没有改 socket 复用策略、端口、就绪期限或证书规则。故障控制器仅增加两个固定服务失败码。
+
+冲突路径在原提交前被动观察 PC resolve，失败时记录固定 HTTP 状态/HEADS_CAS/WORK_CAS/UNKNOWN、告警来源数量和固定提示布尔，经 phase 与 reporter 双层白名单输出。原全页 alert 断言仍原样失败后重抛；诊断写入也失败时保留两错误。新增原生测试使用全合成 route 页面及响应，只证明诊断与脱敏，不是实际 PC/Relay 往返或 RH049 原因证据。
+
+独立代码审查发现：stderr 持续失败时，OWNER_CLEANUP 的 ENTER marker 阻止清理并覆盖主错。确定性 `rh050-cleanup-red-20261201.txt` 为 2 FAIL / 10 PASS；修补仅允许清理阶段在 marker 失败后仍执行，最终以异常组失败，保留原主错、诊断错及实际清理错。`rh050-cleanup-green-20261201.txt` 为 47 PASS；独立复审 PASS。该场景使用 mock socket，未连接固定端口，不能解释 Linux PC_START 的历史原因。
+
+本次独立复验（所有日志位于忽略目录 `storage/runtime/browser-sync-qa/`）：
+
+| 命令/范围 | 结果与证据 |
+|---|---|
+| pytest：test_pc_start_diagnostics、test_browser_network_ci_diagnostics、test_browser_failure_control | 最终 47 PASS，见上述 cleanup-green；首次 py-001 命令文件名错误未执行，py-002 沙箱临时目录 ACL 失败均保留；正确环境 py-003 为修补前 45 PASS |
+| node --test：network-evidence-reporter.test.ts、conflict-diagnostics.test.ts | 13 PASS / 0 skipped；rh050-resume-20261201-node-001.txt |
+| receive-qa.mjs rh050-resume-20261201-native-001 | 原生 Chromium156.0.8078.4，53 PASS，cleanup PASS，retries0；bundle ff31eb0e86308cec0802da11c844f0cd759a7919902ede8fe8bff097906455e3；sourceCommit RH049、dirty=true |
+| browser-qa tsc --noEmit；普通 3A/B/PC 构建 | exit0；构建短 hash 分别 da1b76e723c4e686 / e927f3f1e43e6f1f / a32c7ad3fd86181c；rh050-resume-20261201-build-*.txt |
+
+原 TLS 调查文件 SHA256 仍为 `abd49c88a84a7460cfcab2a0d77d547e5bb991b69f2c1144ddcc535eb148e075`。本片待提交后的首次 Linux 网络验收；五个历史失败尚未被新精确 SHA 关闭，整体仍 INCOMPLETE。
